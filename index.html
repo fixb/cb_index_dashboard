@@ -620,9 +620,19 @@ function buildDashboard(){initAdjEdge();
 // the issuer's largest CB. Rows expand to show the underlying CBs.
 var ISS_METRICS=[{k:'Delta',l:'Delta',d:1},{k:'Gamma',l:'Gamma',d:3},{k:'Vega',l:'Vega',d:3},{k:'Rho (10bp)',l:'Rho',d:3},{k:'Credit Spread',l:'Spread',d:0},{k:'Duration',l:'Duration',d:2},{k:'Yield to Mat/Put',l:'YTM %',d:2},{k:'Implied Vol.',l:'Impl. Vol.',d:1},{k:'Input Vol.',l:'Input Vol.',d:1},{k:'Edge to Theo.',l:'Edge %',d:2},{k:'_adjEdge',l:'Adj. Edge %',d:2},{k:'Conversion Premium',l:'Premium %',d:1},{k:'Convertible Price',l:'CB Price',d:2}];
 var issSortCol='weight',issSortAsc=false,issOpen={};
+// Issuer key: share classes of the same company are merged (e.g. "Alphabet A" / "Alphabet B" / "Alphabet Cl C" -> "Alphabet").
+// A trailing class letter A/B/C (optionally "Cl", "Class", "-") is stripped; anything in parentheses (exchangeable issuer) is kept.
+// ISS_ALIAS maps any remaining spelling variants by hand (lower-case key -> issuer name).
+var ISS_ALIAS={'google':'Alphabet'};
+function issKey(d){
+  var raw=String(d.Issue||'N/A').trim(),par='',m=raw.match(/^(.*?)(\s*\(.*\))$/);if(m){raw=m[1];par=m[2];}
+  var base=raw.replace(/[\s\-]+(?:cl(?:ass|\.)?\s*)?[ABC]\.?$/i,'').trim()||raw;
+  var a=ISS_ALIAS[base.toLowerCase()];if(a)base=a;
+  return base+par;
+}
 function aggIssuers(data){
   var m={},order=[];
-  for(var i=0;i<data.length;i++){var d=data[i];var k=d.Issue||'N/A';if(!m[k]){m[k]={name:k,items:[]};order.push(k);}m[k].items.push(d);}
+  for(var i=0;i<data.length;i++){var d=data[i];var k=issKey(d);if(!m[k]){m[k]={name:k,items:[]};order.push(k);}m[k].items.push(d);}
   var r=[];
   for(var oi=0;oi<order.length;oi++){var g=m[order[oi]],it=g.items;var w=0,mv=0,top=it[0];
     for(var j=0;j<it.length;j++){var wj=V(it[j]['Index Weight'])||0;w+=wj;mv+=V(it[j]['Market Cap (USDm)'])||0;if(wj>(V(top['Index Weight'])||0))top=it[j];}
@@ -633,7 +643,7 @@ function aggIssuers(data){
     r.push(o);}
   return r;
 }
-function _issWeightMap(data){var m={};if(!data)return m;for(var i=0;i<data.length;i++){var k=data[i].Issue||'N/A';m[k]=(m[k]||0)+(V(data[i]['Index Weight'])||0);}return m;}
+function _issWeightMap(data){var m={};if(!data)return m;for(var i=0;i<data.length;i++){var k=issKey(data[i]);m[k]=(m[k]||0)+(V(data[i]['Index Weight'])||0);}return m;}
 function issCols(){
   var c=[{k:'name',l:'Issuer',s:1},{k:'n',l:'# CBs',d:0},{k:'sector',l:'Sector',s:1},{k:'country',l:'Country',s:1},{k:'weight',l:'Weight %',d:3},{k:'mv',l:'MV (USDm)',d:0}];
   if(D2){c.push({k:'w2',l:'Weight D2',d:3});c.push({k:'dw',l:'Δ Weight',d:3,sign:1});}
