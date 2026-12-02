@@ -643,9 +643,19 @@ function aggIssuers(data){
     r.push(o);}
   return r;
 }
+// Rank of each issuer by total index weight in the full file (1 = largest), independent of filters and sort.
+// With a comparison file: Rank D2 and Δ Rank = Rank D2 − Rank D1 (positive = moved up).
+function _issRankMap(data){var g=aggIssuers(data).sort(function(a,b){return b.weight-a.weight;}),m={};for(var i=0;i<g.length;i++)m[g[i].name]=i+1;return m;}
+var _issRankCache={};
+function _issSetRank(o){
+  if(_issRankCache.d1!==D1||_issRankCache.d2!==D2||_issRankCache.alias!==JSON.stringify(ISS_ALIAS)){_issRankCache={d1:D1,d2:D2,alias:JSON.stringify(ISS_ALIAS),r1:_issRankMap(D1),r2:D2?_issRankMap(D2):null};}
+  o.rank=_issRankCache.r1[o.name]||null;
+  if(_issRankCache.r2){o.rank2=_issRankCache.r2[o.name]||null;o.drank=(o.rank!=null&&o.rank2!=null)?o.rank2-o.rank:null;}
+  return o;
+}
 function _issWeightMap(data){var m={};if(!data)return m;for(var i=0;i<data.length;i++){var k=issKey(data[i]);m[k]=(m[k]||0)+(V(data[i]['Index Weight'])||0);}return m;}
 function issCols(){
-  var c=[{k:'name',l:'Issuer',s:1},{k:'n',l:'# CBs',d:0},{k:'sector',l:'Sector',s:1},{k:'country',l:'Country',s:1},{k:'weight',l:'Weight %',d:3},{k:'mv',l:'MV (USDm)',d:0}];
+  var c=[{k:'name',l:'Issuer',s:1},{k:'rank',l:'Rank',d:0}];if(D2)c.push({k:'rank2',l:'Rank D2',d:0},{k:'drank',l:'\u0394 Rank',d:0,sign:1});c=c.concat([{k:'n',l:'# CBs',d:0},{k:'sector',l:'Sector',s:1},{k:'country',l:'Country',s:1},{k:'weight',l:'Weight %',d:3},{k:'mv',l:'MV (USDm)',d:0}]);
   if(D2){c.push({k:'w2',l:'Weight D2',d:3});c.push({k:'dw',l:'Δ Weight',d:3,sign:1});}
   return c.concat(ISS_METRICS.map(function(m){return{k:m.k,l:m.l,d:m.d,sign:m.k==='Rho (10bp)'}}));
 }
@@ -657,7 +667,7 @@ function initIssuers(D){
   issOpen={};
   if(!initIssuers._wired){initIssuers._wired=true;
     ['issSearch','issSector','issRegion','issMulti'].forEach(function(id){var el=document.getElementById(id);el.addEventListener(id==='issSearch'?'input':'change',renderIssuers);});
-    document.getElementById('issHead').addEventListener('click',function(e){var th=e.target.closest('th');if(!th)return;var k=th.getAttribute('data-sort');if(issSortCol===k)issSortAsc=!issSortAsc;else{issSortCol=k;issSortAsc=(k==='name'||k==='sector'||k==='country');}renderIssuers();});
+    document.getElementById('issHead').addEventListener('click',function(e){var th=e.target.closest('th');if(!th)return;var k=th.getAttribute('data-sort');if(issSortCol===k)issSortAsc=!issSortAsc;else{issSortCol=k;issSortAsc=(k==='name'||k==='sector'||k==='country'||k==='rank'||k==='rank2');}renderIssuers();});
     document.getElementById('issBody').addEventListener('click',function(e){var tr=e.target.closest('tr.iss-row');if(!tr||tr.classList.contains('single'))return;var k=tr.getAttribute('data-iss');issOpen[k]=!issOpen[k];renderIssuers();});
     document.getElementById('issExpandAll').addEventListener('click',function(){var f=getIssuersFiltered();var any=false;for(var i=0;i<f.length;i++)if(issOpen[f[i].name])any=true;issOpen={};if(!any)for(var i=0;i<f.length;i++)if(f[i].n>1)issOpen[f[i].name]=true;renderIssuers();});
   }
@@ -672,6 +682,7 @@ function getIssuersFiltered(){
     if(multi&&o.n<2)continue;
     if(q){var hit=o.name.toLowerCase().indexOf(q)>=0;for(var j=0;!hit&&j<o.items.length;j++)hit=(o.items[j].ISIN||'').toLowerCase().indexOf(q)>=0;if(!hit)continue;}
     if(w2){o.w2=w2.hasOwnProperty(o.name)?w2[o.name]:0;o.dw=o.weight-o.w2;}
+    _issSetRank(o);
     r.push(o);}
   var col=issSortCol,asc=issSortAsc;
   r.sort(function(a,b){var va=a[col],vb=b[col];if(typeof va==='string'||typeof vb==='string')return asc?String(va||'').localeCompare(String(vb||'')):String(vb||'').localeCompare(String(va||''));if(va==null&&vb==null)return 0;if(va==null)return 1;if(vb==null)return -1;return asc?va-vb:vb-va;});
@@ -694,7 +705,7 @@ function renderIssuers(){
       for(var j=0;j<it.length;j++){var d=it[j];h+='<tr class="iss-sub">';
         for(var c=0;c<cols.length;c++){var col=cols[c],k=col.k,v;
           if(k==='name'){h+='<td class="name-cell"><a href="'+cbPricerURL(d)+'" target="_blank" rel="noopener" style="color:inherit" onclick="event.stopPropagation()">'+d._dn+'</a> <span style="opacity:0.6">'+(d.ISIN||'')+'</span></td>';continue;}
-          if(k==='n'||k==='w2'||k==='dw'){h+='<td></td>';continue;}
+          if(k==='n'||k==='w2'||k==='dw'||k==='rank'||k==='rank2'||k==='drank'){h+='<td></td>';continue;}
           if(k==='sector'){h+='<td>'+(d.Sector||'—')+'</td>';continue;}
           if(k==='country'){h+='<td>'+(d.Country||'\u2014')+'</td>';continue;}
           v=k==='weight'?V(d['Index Weight']):k==='mv'?V(d['Market Cap (USDm)']):V(d[k]);
@@ -1907,7 +1918,7 @@ function exportWorkbook(){
   XLSX.utils.book_append_sheet(wb,_grpSheet(f,'Sector'),'By Sector');
   XLSX.utils.book_append_sheet(wb,_grpSheet(f,'Region'),'By Region');
   XLSX.utils.book_append_sheet(wb,_grpSheet(f,'Bond Currency'),'By Currency');
-  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(_issuerRows(aggIssuers(f).sort(function(a,b){return b.weight-a.weight;}))),'By Issuer');
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(_issuerRows(aggIssuers(f).map(function(o){if(D2){var m=_issWeightMap(D2);o.w2=m[o.name]||0;o.dw=o.weight-o.w2;}return _issSetRank(o);}).sort(function(a,b){return b.weight-a.weight;}))),'By Issuer');
 
   // Sheet 5 — distributions
   XLSX.utils.book_append_sheet(wb,_distSheet(f),'Distributions');
