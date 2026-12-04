@@ -623,7 +623,7 @@ var issSortCol='weight',issSortAsc=false,issOpen={};
 // Issuer key: share classes of the same company are merged (e.g. "Alphabet A" / "Alphabet B" / "Alphabet Cl C" -> "Alphabet").
 // A trailing class letter A/B/C (optionally "Cl", "Class", "-") is stripped; anything in parentheses (exchangeable issuer) is kept.
 // ISS_ALIAS maps any remaining spelling variants by hand (lower-case key -> issuer name).
-var ISS_ALIAS={'google':'Alphabet'};
+var ISS_ALIAS={'google':'Alphabet','nebius':'Nebius Group'};
 function issKey(d){
   var raw=String(d.Issue||'N/A').trim(),par='',m=raw.match(/^(.*?)(\s*\(.*\))$/);if(m){raw=m[1];par=m[2];}
   var base=raw.replace(/[\s\-]+(?:cl(?:ass|\.)?\s*)?[ABC]\.?$/i,'').trim()||raw;
